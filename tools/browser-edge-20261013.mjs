@@ -16,7 +16,12 @@ async function finishTrace(page){for(let i=0;i<150&&!await page.locator("#step")
 async function choose(page,label){await page.locator("#operation-choices button").filter({has:page.getByText(label,{exact:true})}).click();await finishTrace(page);}
 async function mainFlow(page,width){
 
-  await settled(page);await page.locator("#bias").fill("12");await page.locator("#run").focus();await page.keyboard.press("Enter");await settled(page);
+  await settled(page);
+  const seed=page.locator("#seed");
+  await seed.fill("-1");await seed.press("Enter");
+  check((await page.locator("#status").innerText()).includes("0–999999"),width+": Enter explains an invalid seed");
+  await seed.fill("17");await seed.press("Enter");await settled(page);
+  await page.locator("#bias").fill("12");await page.locator("#run").focus();await page.keyboard.press("Enter");await settled(page);
   check(!(await page.locator("#next").isDisabled()),width+": seed17 objective solved with real editor input");
   await click(page,"#sample",width);await settled(page);
   await page.locator("#bias").fill("");await click(page,"#run",width);

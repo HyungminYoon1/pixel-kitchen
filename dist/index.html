@@ -17,7 +17,7 @@
     <section class="challenge-bar" aria-label="실험 모드와 복원 과제">
       <label>작업 모드<select id="mode"><option value="challenge">복원 과제</option><option value="lab">자유 실험</option></select></label>
       <div id="challenge-panel">
-        <div class="challenge-controls"><label>진행 단계<select id="level"></select></label><label>재현 시드<input id="seed" type="number" min="0" max="999999" step="1" value="17" /></label><button id="new-seed">시드로 처음부터</button><button id="next" disabled>다음 과제 →</button></div>
+        <form class="challenge-controls" id="seed-form" novalidate><label>진행 단계<select id="level"></select></label><label>재현 시드<input id="seed" inputmode="numeric" enterkeyhint="go" type="number" min="0" max="999999" step="1" value="17" /></label><button id="new-seed" type="submit">시드로 처음부터</button><button id="next" type="button" disabled>다음 과제 →</button></form>
         <p class="small" id="seed-label"></p><p id="brief"></p><p class="small" id="goal"></p><button id="hint">단서</button><p class="small" id="hint-text"></p>
       </div>
     </section>

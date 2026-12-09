@@ -1,6 +1,8 @@
 # PIXEL KITCHEN
 
-브라우저 이미지 필터 실험실. 3×3 커널·Sobel·문턱값을 최대 4단계로 연결하고, 합성 목표를 재현하는 기존 5개 과제를 제공합니다.
+이미지에 3×3 커널, Sobel, 문턱값 필터를 최대 네 단계까지 조합해 적용합니다. 직접 가져온 사진으로 실험하거나 다섯 개 과제에서 목표 이미지를 재현할 수 있습니다.
+
+[픽셀 복원 실험실 열기](https://hyungminyoon1.github.io/pixel-kitchen/)
 
 ## 사용
 
@@ -39,8 +41,8 @@ npm run check
 3. 현재 설정을 저장하고 JSON을 내보냅니다. 새로고침 후 자유 실험에서 프리셋을 불러와 실행합니다. 개인 사진은 복원되지 않습니다.
 4. 순서를 초기화한 뒤 JSON을 가져와 실행합니다. 버전 2 또는 추가 `image` 필드가 있는 파일은 거절되며 현재 설정이 유지됩니다. 선택/전체 삭제를 확인합니다.
 
-계산 의미·저장 정책은 [구조](architecture.md)와 [결정 기록](docs/decisions.md), 정확한 검증 상태와 메인용 화면 확인 절차는 [검증 기록](docs/verification.md)에 있습니다. 선택적 기존 Chromium QA는 `tools/browser-smoke.js`, `browser-limits.js`, `browser-bfcache.js`이며 이번 브라우저 검증은 메인 담당입니다. 이번 로컬 변경의 원격 CI·배포·실기기 검증은 NOT_RUN입니다.
+필터 계산과 저장 방식은 [구조](architecture.md)와 [결정 기록](docs/decisions.md)에 정리했습니다. [검증 기록](docs/verification.md)에는 이미지 처리, 프리셋 복원과 브라우저 조작 절차가 있습니다.
 
 각 패스는 RGB를 바이트로 반올림·제한하며 α를 유지합니다. Rec.709는 인코딩된 RGB에 적용합니다. 끝 픽셀 반복이며 투명 이웃의 RGB도 커널에 포함됩니다. MAE/RMSE는 픽셀 바이트 오차입니다. 자세한 계산 한계는 구조 문서에 기록합니다.
 
-[공개 페이지](https://hyungminyoon1.github.io/pixel-kitchen/) · [통합 배포 검증](https://github.com/HyungminYoon1/web-lab/blob/main/docs/verification.md) · [커널 원리](https://setosa.io/ev/image-kernels/). AI 에이전트와 함께 작성한 자체 모델/UI입니다. 외부 사진·생성 에셋을 포함하지 않습니다. 별도 라이선스는 아직 부여하지 않았습니다.
+[통합 배포 검증](https://github.com/HyungminYoon1/web-lab/blob/main/docs/verification.md) · [커널 원리](https://setosa.io/ev/image-kernels/). AI 에이전트와 함께 작성한 자체 모델/UI입니다. 외부 사진·생성 에셋을 포함하지 않습니다. 별도 라이선스는 아직 부여하지 않았습니다.

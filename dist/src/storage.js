@@ -5,7 +5,7 @@ export function presetStore(getStorage=()=>globalThis.localStorage) {
   function access(action) {
     try{return action(getStorage());}catch(error){
       if(error instanceof RangeError||error instanceof TypeError||error instanceof SyntaxError)throw error;
-      throw new Error("기기 저장을 사용할 수 없습니다.");
+      throw new Error("기기 저장을 사용할 수 없습니다.", {cause:error});
     }
   }
   const read=()=>access(storage=>{const text=storage.getItem(PRESET_KEY);return text===null?{version:1,presets:[]}:parsePresets(text);});

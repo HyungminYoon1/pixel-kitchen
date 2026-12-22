@@ -4,8 +4,34 @@ import {expose,tool,canvasPointer} from "./ui.js";
 import {documentFromStages,parseDocument,serializeDocument,stagesForImage,MAX_RECIPE_BYTES,MAX_PRESETS} from "./recipe.js";
 import {presetStore,PRESET_KEY} from "./storage.js";
 
+function confirmRemoval(message, remove) {
+  if (!window.HTMLDialogElement?.prototype.showModal) {
+    if (window.confirm(message)) remove();
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-labelledby", "removal-question");
+  const question = document.createElement("p");
+  question.id = "removal-question";
+  question.textContent = message;
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "취소";
+  cancel.autofocus = true;
+  cancel.onclick = () => dialog.close();
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.textContent = "전체 삭제";
+  accept.onclick = () => { dialog.close(); remove(); };
+  dialog.append(question, cancel, accept);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
+
 const $=selector=>document.querySelector(selector),inputs=[];
-const saved=presetStore();let presetState={version:1,presets:[]},presetError=false;
+const saved=presetStore();let presetState={version:1,presets:[]},presetError=false, presetBlocked=false;
 let source,challenge=null,stages=[kernelStage()],active=0,outputs=null,processed=null;
 let runningIterator=null;
 let selected={x:96,y:64},runVersion=0,importVersion=0,busy=false,decoding=false,draft=false,unlocked=0,attempts=0,previousMae=null;
@@ -206,17 +232,26 @@ function presetControls() {
   for(const id of ["#recipe-export","#recipe-file"])$(id).disabled=!lab;
   $("#preset-save").disabled=!lab||presetError||presetState.presets.length>=MAX_PRESETS;
   $("#preset-load").disabled=!lab||presetError||!presetState.presets.length;
+  $("#preset-erase").disabled=presetBlocked||(!presetError&&!presetState.presets.length);
   $("#preset-delete").disabled=presetError||!presetState.presets.length;
 }
 function refreshPresets(next) {
   const selected=$("#saved-presets").value;
   try {
-    presetState=next??saved.read();presetError=false;
+    presetState=next??saved.read();presetError=false;presetBlocked=false;
     const options=presetState.presets.map(entry=>{const option=document.createElement("option");option.value=entry.slot;option.textContent=`프리셋 ${entry.slot} · ${entry.recipe.stages.map(stageName).join(" → ")}`;return option;});
     $("#saved-presets").replaceChildren(...options);
     if(options.some(option=>option.value===selected))$("#saved-presets").value=selected;
     $("#preset-status").textContent=`이 기기에 ${presetState.presets.length} / ${MAX_PRESETS}개`;
-  }catch(error){presetState={version:1,presets:[]};presetError=true;$("#saved-presets").replaceChildren();$("#preset-status").textContent=`${error.message} 전체 삭제로 초기화할 수 있습니다.`;}
+  }catch(error){
+    presetState={version:1,presets:[]};
+    presetError=true;
+    presetBlocked=!!error.cause;
+    $("#saved-presets").replaceChildren();
+    $("#preset-status").textContent=presetBlocked
+      ? "기기 저장 불가 · 저장 권한을 확인하거나 작업을 내보내세요."
+      : `${error.message} 전체 삭제로 초기화할 수 있습니다.`;
+  }
   presetControls();
 }
 function currentRecipe() {
@@ -251,7 +286,18 @@ $("#recipe-file").addEventListener("change",async event=>{
 $("#preset-save").addEventListener("click",()=>{try{refreshPresets(saved.save(currentRecipe()));status("프리셋 저장");}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-load").addEventListener("click",()=>{try{const state=saved.read(),entry=state.presets.find(entry=>entry.slot===Number($("#saved-presets").value));if(!entry)throw new RangeError("프리셋을 선택하세요.");loadRecipe(entry.recipe);refreshPresets(state);}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-delete").addEventListener("click",()=>{try{refreshPresets(saved.remove(Number($("#saved-presets").value)));status("프리셋 삭제");}catch(error){$("#preset-status").textContent=error.message;}});
-$("#preset-erase").addEventListener("click",()=>{try{refreshPresets(saved.erase());status("저장 프리셋 전체 삭제");}catch(error){$("#preset-status").textContent=error.message;}});
+$("#preset-erase").addEventListener("click",()=>{
+  const snapshot=JSON.stringify(presetState);
+  const description=presetError?"읽을 수 없는 프리셋":`저장 프리셋 ${presetState.presets.length}개`;
+  confirmRemoval(description+"를 모두 지울까요?",()=>{
+    try {
+      if(!presetError && JSON.stringify(saved.read())!==snapshot){
+        refreshPresets();status("저장 목록이 변경되어 삭제하지 않았습니다.");return;
+      }
+      refreshPresets(saved.erase());status("저장 프리셋 전체 삭제");
+    } catch(error){$("#preset-status").textContent=error.message;}
+  });
+});
 window.addEventListener("storage",event=>{if(event.key===PRESET_KEY||event.key===null)refreshPresets();});
 refreshPresets();startChallenge();
 const workspaceTools=[tool("read_pixel_workspace","Read dimensions and bounded pipeline status; no private pixels or challenge answer.",{},summary,true),tool("apply_pixel_filter","Select a kernel in a free local lab. Run with visible controls.",{preset:{type:"string",enum:Object.keys(recipes)}},input=>{if(challenge)throw new RangeError("Use visible challenge controls");return choose(input.preset);})];

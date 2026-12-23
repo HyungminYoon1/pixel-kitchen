@@ -16,9 +16,16 @@ export function presetStore(getStorage=()=>globalThis.localStorage) {
     if(storage.getItem(PRESET_KEY)!==text)throw new Error("프리셋 저장을 확인할 수 없습니다.");
     return valid;
   });
+  function saveWithSlot(recipe) {
+    const previous=read();
+    const state=write(addPreset(previous,recipe));
+    const added=state.presets.find(entry=>!previous.presets.some(old=>old.slot===entry.slot));
+    return {state,slot:added.slot};
+  }
   return {
     read,
-    save:recipe=>write(addPreset(read(),recipe)),
+    saveWithSlot,
+    save:recipe=>saveWithSlot(recipe).state,
     remove:slot=>write(removePreset(read(),slot)),
     erase:()=>access(storage=>{
       storage.removeItem(PRESET_KEY);

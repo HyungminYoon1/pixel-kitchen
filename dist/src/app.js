@@ -146,7 +146,7 @@ function inspect() {
   const target=challenge?Array.from(challenge.target.data.slice(i,i+3)):null;
   $("#rgb-result").textContent=`${active+1}단계 RGB(${actual.join(", ")}) · α ${p.alpha} · R 원값 ${p.raw[0].toFixed(2)}${target?` · 최종 목표 RGB(${target.join(", ")})`:""}`;
 }
-for(const id of ["#result","#comparison","#target"]){const canvas=$(id);canvas.addEventListener("pointerdown",event=>{selected=canvasPointer(canvas,event);inspect();});canvas.addEventListener("keydown",event=>{const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!move)return;event.preventDefault();selected.x+=move[0];selected.y+=move[1];inspect();});}
+for(const id of ["#result","#comparison","#target"]){const canvas=$(id);canvas.addEventListener("pointerdown",event=>{selected=canvasPointer(canvas,event);inspect();});canvas.addEventListener("keydown",event=>{if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!move)return;event.preventDefault();selected.x+=move[0];selected.y+=move[1];inspect();});}
 function renderLevels(){for(const option of $("#level").options)option.disabled=Number(option.value)>unlocked;}
 function configureWorkspace() {
   draw($("#original"),source);$("#dimensions").textContent=`${source.width} × ${source.height}`;
@@ -235,8 +235,7 @@ function presetControls() {
   $("#preset-erase").disabled=presetBlocked||(!presetError&&!presetState.presets.length);
   $("#preset-delete").disabled=presetError||!presetState.presets.length;
 }
-function refreshPresets(next) {
-  const selected=$("#saved-presets").value;
+function refreshPresets(next, selected = $("#saved-presets").value) {
   try {
     presetState=next??saved.read();presetError=false;presetBlocked=false;
     const options=presetState.presets.map(entry=>{const option=document.createElement("option");option.value=entry.slot;option.textContent=`프리셋 ${entry.slot} · ${entry.recipe.stages.map(stageName).join(" → ")}`;return option;});
@@ -283,7 +282,11 @@ $("#recipe-file").addEventListener("change",async event=>{
   }catch(error){if(version===runVersion&&readVersion===recipeReadVersion)status(error.message);}
   finally{if(readVersion===recipeReadVersion)event.target.value="";}
 });
-$("#preset-save").addEventListener("click",()=>{try{refreshPresets(saved.save(currentRecipe()));status("프리셋 저장");}catch(error){$("#preset-status").textContent=error.message;}});
+$("#preset-save").addEventListener("click",()=>{try{
+  const {state,slot}=saved.saveWithSlot(currentRecipe());
+  refreshPresets(state,String(slot));
+  status(`프리셋 ${slot} 저장`);
+}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-load").addEventListener("click",()=>{try{const state=saved.read(),entry=state.presets.find(entry=>entry.slot===Number($("#saved-presets").value));if(!entry)throw new RangeError("프리셋을 선택하세요.");loadRecipe(entry.recipe);refreshPresets(state);}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-delete").addEventListener("click",()=>{try{refreshPresets(saved.remove(Number($("#saved-presets").value)));status("프리셋 삭제");}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-erase").addEventListener("click",()=>{

@@ -26,7 +26,12 @@ export function presetStore(getStorage=()=>globalThis.localStorage) {
     read,
     saveWithSlot,
     save:recipe=>saveWithSlot(recipe).state,
-    remove:slot=>write(removePreset(read(),slot)),
+    remove(slot,shown){
+      const latest=read();
+      if(shown && JSON.stringify(shown)!==JSON.stringify(latest))
+        throw new RangeError("저장 목록이 변경되어 삭제하지 않았습니다. 프리셋을 다시 확인하세요.");
+      return write(removePreset(latest,slot));
+    },
     erase:()=>access(storage=>{
       storage.removeItem(PRESET_KEY);
       if(storage.getItem(PRESET_KEY)!==null)throw new Error("프리셋 삭제를 확인할 수 없습니다.");

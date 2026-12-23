@@ -4,7 +4,7 @@ import {expose,tool,canvasPointer} from "./ui.js";
 import {documentFromStages,parseDocument,serializeDocument,stagesForImage,MAX_RECIPE_BYTES,MAX_PRESETS} from "./recipe.js";
 import {presetStore,PRESET_KEY} from "./storage.js";
 
-function confirmRemoval(message, remove) {
+function confirmRemoval(message, remove, label = "전체 삭제") {
   if (!window.HTMLDialogElement?.prototype.showModal) {
     if (window.confirm(message)) remove();
     return;
@@ -21,7 +21,7 @@ function confirmRemoval(message, remove) {
   cancel.onclick = () => dialog.close();
   const accept = document.createElement("button");
   accept.type = "button";
-  accept.textContent = "전체 삭제";
+  accept.textContent = label;
   accept.onclick = () => { dialog.close(); remove(); };
   dialog.append(question, cancel, accept);
   document.body.append(dialog);
@@ -36,7 +36,15 @@ let source,challenge=null,stages=[kernelStage()],active=0,outputs=null,processed
 let runningIterator=null;
 let selected={x:96,y:64},runVersion=0,importVersion=0,busy=false,decoding=false,draft=false,unlocked=0,attempts=0,previousMae=null;
 const status=message=>{$("#status").textContent=message;};
-const stageName=s=>s.kind==="kernel"?s.name||"직접 커널":s.kind==="sobel"?`Sobel ${s.direction==="magnitude"?"크기":s.direction.toUpperCase()}`:`문턱값 ${s.cutoff}`;
+function stageName(stage){
+  if(stage.kind==="sobel")return `Sobel ${stage.direction==="magnitude"?"크기":stage.direction.toUpperCase()}`;
+  if(stage.kind!=="kernel")return `문턱값 ${stage.cutoff}`;
+  // Saved recipes contain coefficients only. Never persist a display name.
+  const match=!stage.gray && Object.values(recipes).find(r=>
+    r.divisor===stage.divisor && r.bias===stage.bias &&
+    r.kernel.every((v,i)=>v===stage.kernel[i]));
+  return match?.name ?? "직접 커널";
+}
 const draw=(canvas,image)=>{canvas.width=image.width;canvas.height=image.height;canvas.getContext("2d").putImageData(new ImageData(image.data,image.width,image.height),0,0);};
 function setBusy(value){busy=value;$("#cancel").disabled=!value;$("#run").disabled=value;$("#preview-run").disabled=value;$("#export").disabled=value||!processed||draft;}
 function invalidate(message="설정 변경 · 실행 전") {
@@ -288,7 +296,19 @@ $("#preset-save").addEventListener("click",()=>{try{
   status(`프리셋 ${slot} 저장`);
 }catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-load").addEventListener("click",()=>{try{const state=saved.read(),entry=state.presets.find(entry=>entry.slot===Number($("#saved-presets").value));if(!entry)throw new RangeError("프리셋을 선택하세요.");loadRecipe(entry.recipe);refreshPresets(state);}catch(error){$("#preset-status").textContent=error.message;}});
-$("#preset-delete").addEventListener("click",()=>{try{refreshPresets(saved.remove(Number($("#saved-presets").value)));status("프리셋 삭제");}catch(error){$("#preset-status").textContent=error.message;}});
+$("#preset-delete").addEventListener("click",()=>{
+  const list=$("#saved-presets"),slot=Number(list.value),shown=presetState;
+  if(!list.selectedOptions.length)return;
+  confirmRemoval(`${list.selectedOptions[0].textContent} 설정을 지울까요?`,()=>{
+    try{
+      refreshPresets(saved.remove(slot,shown));
+      status(`프리셋 ${slot} 삭제`);
+    }catch(error){
+      refreshPresets();
+      status(error.message);
+    }
+  },"선택 삭제");
+});
 $("#preset-erase").addEventListener("click",()=>{
   const snapshot=JSON.stringify(presetState);
   const description=presetError?"읽을 수 없는 프리셋":`저장 프리셋 ${presetState.presets.length}개`;

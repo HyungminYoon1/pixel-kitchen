@@ -117,3 +117,7 @@
 - Rationale: current computed pixels provide useful comparisons without fictional state, added network or user-data retention.
 - Affected: dist/src/model.js, challenges.js, app.js, dist/index.html, styles.css, test/recipe.test.js, browser QA selectors.
 - Review: main agent owns browser interaction/screenshots and live integration. Pure histogram tests do not establish mobile-device layout/performance.
+
+## 2026-12-24 · 프리셋 식별과 선택 삭제
+
+저장 형식에 이름을 추가하면 기존 파일과 호환되지 않는다. dist/src/app.js에서 검증된 커널의 계수, 나누기, 보정값, 흑백 여부로 내장 필터명을 찾아 표시한다. 확인 중 같은 번호가 다른 설정으로 바뀔 수 있어 dist/src/storage.js에서 확인창을 열 때 본 목록과 현재 목록이 일치할 때만 삭제한다. 목록 변경과 사용자 편집 필터를 함께 점검한다.

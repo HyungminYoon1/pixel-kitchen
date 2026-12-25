@@ -32,6 +32,7 @@ function confirmRemoval(message, remove, label = "전체 삭제") {
 
 const $=selector=>document.querySelector(selector),inputs=[];
 const saved=presetStore();let presetState={version:1,presets:[]},presetError=false, presetBlocked=false;
+let appliedSeed=17;
 let source,challenge=null,stages=[kernelStage()],active=0,outputs=null,processed=null;
 let runningIterator=null;
 let selected={x:96,y:64},runVersion=0,importVersion=0,busy=false,decoding=false,draft=false,unlocked=0,attempts=0,previousMae=null;
@@ -186,12 +187,21 @@ function startChallenge(level=0,seed,resetProgress=false) {
   if(seed===undefined){if($("#seed").value.trim()==="")throw new RangeError("시드는 정수 0–999999입니다.");seed=Number($("#seed").value);}
   if(!Number.isInteger(seed)||seed<0||seed>999999)throw new RangeError("시드는 정수 0–999999입니다.");
   const nextChallenge=createChallenge(level,seed);
+  appliedSeed=seed;
   if(resetProgress)unlocked=0;
   $("#seed").value=seed;$("#seed-label").textContent=`적용 시드 ${seed}`;
   importVersion++;invalidate();challenge=nextChallenge;source=challenge.source;stages=[kernelStage()];active=0;draft=false;attempts=0;previousMae=null;$("#mode").value="challenge";configureWorkspace();
 }
 function sample(){importVersion++;invalidate();challenge=null;source=syntheticImage(17,600,400);stages=[kernelStage("sharpen")];active=0;draft=false;$("#mode").value="lab";configureWorkspace();}
-$("#mode").addEventListener("change",()=>{try{$("#mode").value==="lab"?sample():startChallenge(0);}catch(error){status(error.message);}});
+$("#mode").addEventListener("change",()=>{
+  try{
+    if($("#mode").value==="lab")sample();
+    else startChallenge(0,appliedSeed);
+  }catch(error){
+    $("#mode").value=challenge?"challenge":"lab";
+    status(error.message);
+  }
+});
 $("#sample").addEventListener("click",sample);
 $("#seed-form").addEventListener("submit",event=>{
   event.preventDefault();

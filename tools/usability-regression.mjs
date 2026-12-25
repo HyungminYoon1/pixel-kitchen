@@ -1,5 +1,6 @@
 // Run each check on a freshly loaded app in an isolated Playwright context.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 export const checks = {
   async H05(page) {
@@ -47,5 +48,28 @@ export const checks = {
       }, png.toString("base64"));
       assert(contrast >= 4.5, id + " contrast " + contrast.toFixed(2));
     }
+  },
+  async I10(page) {
+    await page.click("#sample");
+    await page.click("#reset-pipeline");
+    const field = page.locator("#kernel input").first();
+    const downloads = [];
+    page.on("download", d => downloads.push(d));
+    await field.fill("51");
+    await page.click("#recipe-export");
+    assert.equal(await field.inputValue(), "51");
+    assert.equal(await field.getAttribute("aria-invalid"), "true");
+    assert(await field.evaluate(el => el === document.activeElement));
+    const message = page.locator("#editor-error");
+    assert.match(await message.innerText(), /1행 1열.*-16.*16/);
+    assert.match(await page.innerText(".saved-recipes"), /1행 1열/);
+    await field.fill("4");
+    assert.equal(await message.isVisible(), false);
+    assert.notEqual(await field.getAttribute("aria-invalid"), "true");
+    assert.doesNotMatch(await page.innerText(".saved-recipes"), /1행 1열/);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#recipe-export")]);
+    const doc = JSON.parse(await readFile(await file.path(), "utf8"));
+    assert.equal(doc.stages[0].kernel[0], 4);
+    assert.equal(downloads.length, 1);
   },
 };

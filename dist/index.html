@@ -30,6 +30,7 @@
         <div class="stage-actions"><button id="add">단계 추가</button><button id="reset-pipeline">순서 초기화</button></div>
         <section id="editor" aria-label="현재 단계 설정">
           <h2 id="editor-title"></h2><p class="small" id="draft-label"></p>
+          <p id="editor-error" role="alert" hidden></p>
           <div id="kernel-editor"><div class="presets" id="presets"></div><label class="check"><input type="checkbox" id="gray" /> 흑백 입력</label><div class="kernel" id="kernel"></div>
             <div class="number-row"><label>나누기<input id="divisor" type="number" min="0.1" max="64" step="0.1" value="1" required /></label><label>밝기 더하기<input id="bias" type="number" min="-255" max="255" step="1" value="0" required /></label></div>
             <button id="normalize">계수 합을 나누기로</button><p class="small" id="kernel-info"></p><p class="small">Σ(이웃 × 계수) / 나누기 + 밝기. 단계마다 0–255로 반올림·제한합니다.</p>
@@ -41,6 +42,7 @@
         <div class="run-actions"><button id="run" class="primary">파이프라인 실행</button><button id="cancel" disabled>계산 취소</button></div><p class="small" id="progress"></p>
         <p class="small">최대 4단계 · 720×480 · 계산 예산 40M.</p>
         <section class="saved-recipes" aria-label="레시피와 저장 프리셋"><h2>레시피</h2><p class="small">자유 실험의 설정만 저장합니다. 최대 8개.</p>
+          <p id="recipe-error" hidden></p>
           <div class="stage-actions"><button id="recipe-export">JSON 내보내기</button><label class="file-button" for="recipe-file">JSON 가져오기<input id="recipe-file" type="file" accept=".json,application/json" /></label></div>
           <button id="preset-save">현재 설정 저장</button><label>저장 프리셋<select id="saved-presets"></select></label>
           <div class="stage-actions"><button id="preset-load">불러오기</button><button id="preset-delete">선택 삭제</button><button id="preset-erase">전체 삭제</button></div>

@@ -86,6 +86,7 @@ function renderStages() {
   $("#inspect-stage").textContent=`${active+1}단계 입력 → 출력`;
 }
 function renderEditor() {
+  clearEditorError();
   const s=stages[active],kernel=s.kind==="kernel",sobel=s.kind==="sobel";
   $("#kernel-editor").hidden=!kernel;$("#sobel-editor").hidden=!sobel;$("#threshold-editor").hidden=s.kind!=="threshold";
   $("#editor-title").textContent=`${active+1}단계 / ${stageName(s)}`;
@@ -101,10 +102,41 @@ function renderEditor() {
   kernelInfo();
 }
 function kernelInfo(){const sum=inputs.reduce((total,input)=>total+Number(input.value),0),divisor=Number($("#divisor").value);$("#kernel-info").textContent=`계수 합 ${sum.toFixed(2)} · 평탄부 배율 ${divisor>0?(sum/divisor).toFixed(3):"미정"}`;}
-$("#normalize").addEventListener("click",()=>{const sum=inputs.reduce((total,input)=>total+Number(input.value),0);if(!Number.isFinite(sum)||sum<.1||sum>64){status("계수 합 범위: 0.1–64");return;}$("#divisor").value=Number(sum.toFixed(6));draft=true;invalidate("나누기 변경 · 실행 전");kernelInfo();$("#draft-label").textContent="미적용 숫자";});
+$("#normalize").addEventListener("click",()=>{const sum=inputs.reduce((total,input)=>total+Number(input.value),0);if(!Number.isFinite(sum)||sum<.1||sum>64){status("계수 합 범위: 0.1–64");return;}$("#divisor").value=Number(sum.toFixed(6));if($("#divisor").getAttribute("aria-invalid")==="true"&&$("#divisor").validity.valid)clearEditorError();draft=true;invalidate("나누기 변경 · 실행 전");kernelInfo();$("#draft-label").textContent="미적용 숫자";});
+function clearEditorError() {
+  const field=$("#editor").querySelector('[aria-invalid="true"]');
+  if(field){
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
+  }
+  for(const id of ["#editor-error","#recipe-error"]){
+    $(id).hidden=true;
+    $(id).textContent="";
+  }
+}
+function reportFieldError(field){
+  clearEditorError();
+  const name=field.getAttribute("aria-label")||field.labels[0].textContent.trim();
+  const message=`${name}에 ${field.min}~${field.max} 범위의 값을 ${field.step} 단위로 입력하세요.`;
+  field.setAttribute("aria-invalid","true");
+  field.setAttribute("aria-describedby","editor-error");
+  $("#editor-error").textContent=message;
+  $("#editor-error").hidden=false;
+  if(!challenge){
+    $("#recipe-error").textContent=message;
+    $("#recipe-error").hidden=false;
+  }
+  field.focus({preventScroll:true});
+  field.scrollIntoView({block:"center",behavior:"instant"});
+  throw new RangeError(message);
+}
 function readEditor() {
   const s=stages[active];
-  const read=id=>{const element=typeof id==="string"?$(id):id;if(element.value.trim()===""||!element.checkValidity())throw new RangeError("빈 숫자 또는 입력 범위를 확인하세요.");return Number(element.value);};
+  const read=id=>{
+    const element=typeof id==="string"?$(id):id;
+    if(element.value.trim()===""||!element.checkValidity())reportFieldError(element);
+    return Number(element.value);
+  };
   const next=s.kind==="kernel"?{kind:"kernel",name:"직접 만든 커널",kernel:inputs.map(read),divisor:read("#divisor"),bias:read("#bias"),gray:$("#gray").checked}:s.kind==="sobel"?{kind:"sobel",direction:$("#direction").value,gain:read("#gain")}:{kind:"threshold",cutoff:read("#cutoff")};
   validateStage(next);return next;
 }
@@ -113,7 +145,11 @@ function choose(id) {
   if(!Object.hasOwn(recipes,id)||stages[active].kind!=="kernel"||challenge?.level===0)throw new RangeError("현재 단계에서 선택할 수 없는 커널입니다.");
   stages[active]=kernelStage(id);draft=false;invalidate();renderStages();renderEditor();return summary();
 }
-$("#editor").addEventListener("input",()=>{draft=true;invalidate("설정 입력 중");kernelInfo();$("#draft-label").textContent="미적용 숫자";});
+$("#editor").addEventListener("input", event=>{
+  const field=event.target;
+  if(field.getAttribute("aria-invalid")==="true"&&field.validity.valid)clearEditorError();
+  draft=true;invalidate("설정 입력 중");kernelInfo();$("#draft-label").textContent="미적용 숫자";
+});
 $("#custom").addEventListener("click",()=>{try{stages[active]=readEditor();draft=false;invalidate("설정 적용 · 실행 전");renderStages();renderEditor();}catch(error){status(error.message);}});
 $("#add").addEventListener("click",()=>{try{commitEditor();if(stages.length>=(challenge?challenge.objective.maxPasses:MAX_PASSES))throw new RangeError("이 작업의 최대 단계 수에 도달했습니다.");const kind=$("#add-kind").value;
   stages.push(kind==="kernel"?kernelStage():kind==="sobel"?{kind,direction:challenge?.level===4?"magnitude":"x",gain:1}:{kind,cutoff:128});active=stages.length-1;invalidate();renderStages();renderEditor();}catch(error){status(error.message);}});
@@ -318,7 +354,7 @@ $("#preset-save").addEventListener("click",()=>{try{
   const {state,slot}=saved.saveWithSlot(currentRecipe());
   refreshPresets(state,String(slot));
   status(`프리셋 ${slot} 저장`);
-}catch(error){$("#preset-status").textContent=error.message;}});
+}catch(error){if($("#recipe-error").hidden)$("#preset-status").textContent=error.message;}});
 $("#preset-load").addEventListener("click",()=>{try{const state=saved.read(),entry=state.presets.find(entry=>entry.slot===Number($("#saved-presets").value));if(!entry)throw new RangeError("프리셋을 선택하세요.");loadRecipe(entry.recipe);refreshPresets(state);}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-delete").addEventListener("click",()=>{
   const list=$("#saved-presets"),slot=Number(list.value),shown=presetState;

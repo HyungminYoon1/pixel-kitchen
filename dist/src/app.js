@@ -60,8 +60,22 @@ function invalidate(message="설정 변경 · 실행 전") {
 for(let i=0;i<9;i++){const input=document.createElement("input");input.type="number";input.min="-16";input.max="16";input.step=".1";input.required=true;input.setAttribute("aria-label",`필터 ${Math.floor(i/3)+1}행 ${i%3+1}열`);$("#kernel").append(input);inputs.push(input);}
 for(const [id,r] of Object.entries(recipes)){const b=document.createElement("button");b.type="button";b.textContent=r.name;b.dataset.recipe=id;b.addEventListener("click",()=>choose(id));$("#presets").append(b);}
 for(const [i,o] of objectives.entries()){const option=document.createElement("option");option.value=i;option.textContent=o.title;$("#level").append(option);}
+function selectStage(index) {
+  if(index===active)return;
+  try {
+    commitEditor();
+    active=index;
+    renderStages();
+    renderEditor();
+    inspect();
+    $("#stage-list").children[active].focus({preventScroll:true});
+  } catch(error) {
+    status(error.message);
+    $("#editor").querySelector("input:invalid")?.focus();
+  }
+}
 function renderStages() {
-  $("#stage-list").replaceChildren(...stages.map((s,i)=>{const b=document.createElement("button");b.type="button";b.textContent=`${i+1}. ${stageName(s)}`;b.setAttribute("aria-pressed",String(i===active));b.addEventListener("click",()=>{if(draft)status("미적용 숫자 취소");draft=false;active=i;renderStages();renderEditor();inspect();});return b;}));
+  $("#stage-list").replaceChildren(...stages.map((s,i)=>{const b=document.createElement("button");b.type="button";b.textContent=`${i+1}. ${stageName(s)}`;b.setAttribute("aria-pressed",String(i===active));b.addEventListener("click",()=>{selectStage(i);});return b;}));
   $("#stage-count").textContent=`${stages.length} / ${challenge?challenge.objective.maxPasses:MAX_PASSES}`;
   $("#add").disabled=stages.length>=(challenge?challenge.objective.maxPasses:MAX_PASSES);
   $("#remove").disabled=stages.length===1;$("#up").disabled=active===0;$("#down").disabled=active===stages.length-1;

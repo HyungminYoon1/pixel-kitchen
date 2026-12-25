@@ -83,4 +83,24 @@ export const checks = {
     }
     assert.equal(await page.locator("#bias").inputValue(),"7");
   },
+  async G07(page) {
+    const bias = page.locator("#bias"), stages = page.locator("#stage-list button");
+    await page.locator("#sample").click();
+    await page.locator("#reset-pipeline").click();
+    await bias.fill("37");
+    await stages.first().click();
+    assert.equal(await bias.inputValue(), "37");
+    await page.locator("#add-kind").selectOption("kernel");
+    await page.locator("#add").click();
+    await stages.first().click();
+    await bias.fill("82");
+    await stages.nth(1).click();
+    await stages.first().click();
+    assert.equal(await bias.inputValue(), "82");
+    await bias.fill("");
+    await stages.nth(1).click();
+    assert.equal(await stages.first().getAttribute("aria-pressed"), "true");
+    assert.equal(await bias.inputValue(), "");
+    assert.ok(await bias.evaluate(el=>el===document.activeElement));
+  },
 };

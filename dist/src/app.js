@@ -229,7 +229,19 @@ function startChallenge(level=0,seed,resetProgress=false) {
   importVersion++;invalidate();challenge=nextChallenge;source=challenge.source;stages=[kernelStage()];active=0;draft=false;attempts=0;previousMae=null;$("#mode").value="challenge";configureWorkspace();
 }
 function sample(){importVersion++;invalidate();challenge=null;source=syntheticImage(17,600,400);stages=[kernelStage("sharpen")];active=0;draft=false;$("#mode").value="lab";configureWorkspace();}
+function hasUnsavedFilters() {
+  if (challenge) return false;
+  if (draft) return true;
+  const recipe = JSON.stringify(documentFromStages(stages));
+  return recipe !== JSON.stringify(documentFromStages([kernelStage("sharpen")])) &&
+    !presetState.presets.some(entry => JSON.stringify(entry.recipe) === recipe);
+}
 $("#mode").addEventListener("change",()=>{
+  if($("#mode").value==="challenge" && hasUnsavedFilters() &&
+     !confirm("복원 과제로 이동하면 자유 실험의 필터가 초기화됩니다. 설정을 저장하려면 취소를 누르세요. 이동할까요?")){
+    $("#mode").value="lab";
+    return;
+  }
   try{
     if($("#mode").value==="lab")sample();
     else startChallenge(0,appliedSeed);

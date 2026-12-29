@@ -3,6 +3,27 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 export const checks = {
+  async K06(page) {
+    await page.selectOption("#mode","lab");
+    await page.click("#add");
+    await page.fill("#bias","37");
+    await page.click("#custom");
+    const buffer = await page.screenshot();
+    await page.setInputFiles("#image-file", {name:"test.png",mimeType:"image/png",buffer});
+    await page.waitForFunction(() => !document.querySelector("#image-file").value);
+    assert.equal(await page.inputValue("#bias"),"37");
+    assert.ok(await page.isEnabled("#remove"));
+    const prompts = [];
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => { prompts.push(d.message()); return d.dismiss(); });
+    await page.click("#sample");
+    assert.equal(prompts.length,1);
+    assert.equal(await page.inputValue("#bias"),"37");
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => d.accept());
+    await page.click("#sample");
+    assert.ok(await page.isDisabled("#remove"));
+  },
   async J08(page) {
     const prompts = [];
     page.removeAllListeners("dialog");

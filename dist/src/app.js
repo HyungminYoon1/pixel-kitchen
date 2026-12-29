@@ -250,7 +250,10 @@ $("#mode").addEventListener("change",()=>{
     status(error.message);
   }
 });
-$("#sample").addEventListener("click",sample);
+$("#sample").addEventListener("click",()=>{
+  if(hasUnsavedFilters()&&!confirm("샘플 복원 시 저장하지 않은 필터가 초기화됩니다. 복원할까요?"))return;
+  sample();
+});
 $("#seed-form").addEventListener("submit",event=>{
   event.preventDefault();
   try{startChallenge(0,undefined,true);}
@@ -272,7 +275,11 @@ $("#image-file").addEventListener("change",async event=>{
     bitmap=await createImageBitmap(file);if(version!==importVersion)return;
     if(bitmap.width*bitmap.height>24000000)throw new Error("사진 크기는 2,400만 픽셀 이내로 선택하세요.");
     const scale=Math.min(1,720/bitmap.width,480/bitmap.height),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
-    invalidate();challenge=null;source=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height);stages=[kernelStage()];active=0;draft=false;$("#mode").value="lab";configureWorkspace();
+    const image=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height);
+    // A replacement image can use the same lab pipeline, including a pending valid edit.
+    if(challenge){stages=[kernelStage()];active=0;draft=false;}
+    else commitEditor();
+    invalidate();challenge=null;source=image;$("#mode").value="lab";configureWorkspace();
   }catch(error){if(version===importVersion)status(error.message||"사진을 열 수 없습니다.");}finally{bitmap?.close();decoding=false;$("#cancel-import").disabled=true;event.target.value="";}
 });
 $("#cancel-import").addEventListener("click",()=>{importVersion++;$("#cancel-import").disabled=true;status("사진 읽기 취소");});

@@ -349,6 +349,13 @@ function currentRecipe() {
 function loadRecipe(recipe) {
   if(challenge)throw new RangeError("자유 실험에서 사용하세요.");
   const next=stagesForImage(source,recipe);
+  if(hasUnsavedFilters()){
+    // Compare the visible draft, including edits not yet applied to the pipeline.
+    let same=false;
+    try{same=JSON.stringify(currentRecipe())===JSON.stringify(documentFromStages(next));}
+    catch{ /* An incomplete draft also needs protection. */ }
+    if(!same&&!confirm("설정을 불러오면 저장하지 않은 필터가 사라집니다. 불러올까요?"))return;
+  }
   importVersion++;invalidate("레시피 적용 · 실행 전");stages=next;active=0;draft=false;renderStages();renderEditor();
 }
 $("#recipe-export").addEventListener("click",()=>{
@@ -375,7 +382,8 @@ $("#preset-save").addEventListener("click",()=>{try{
   status(`프리셋 ${slot} 저장`);
 }catch(error){if($("#recipe-error").hidden)$("#preset-status").textContent=error.message;}});
 $("#preset-load").addEventListener("click",()=>{try{const state=saved.read(),entry=state.presets.find(entry=>entry.slot===Number($("#saved-presets").value));if(!entry)throw new RangeError("프리셋을 선택하세요.");loadRecipe(entry.recipe);refreshPresets(state);}catch(error){$("#preset-status").textContent=error.message;}});
-$("#preset-delete").addEventListener("click",()=>{
+$("#preset-delete").addEventListener("click", event =>{
+  event.currentTarget.focus({preventScroll:true});
   const list=$("#saved-presets"),slot=Number(list.value),shown=presetState;
   if(!list.selectedOptions.length)return;
   confirmRemoval(`${list.selectedOptions[0].textContent} 설정을 지울까요?`,()=>{
@@ -388,7 +396,8 @@ $("#preset-delete").addEventListener("click",()=>{
     }
   },"선택 삭제");
 });
-$("#preset-erase").addEventListener("click",()=>{
+$("#preset-erase").addEventListener("click", event =>{
+  event.currentTarget.focus({preventScroll:true});
   const snapshot=JSON.stringify(presetState);
   const description=presetError?"읽을 수 없는 프리셋":`저장 프리셋 ${presetState.presets.length}개`;
   confirmRemoval(description+"를 모두 지울까요?",()=>{

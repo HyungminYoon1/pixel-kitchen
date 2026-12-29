@@ -3,6 +3,52 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 export const checks = {
+  async R09(page) {
+    await page.click("#sample");
+    await page.click("#preset-save");
+    const trigger = page.locator("#preset-delete");
+    for (const escape of [true,false]) {
+      // Touch activation on WebKit can leave focus on the previous control.
+      await trigger.evaluate(el => { document.activeElement.blur(); el.click(); });
+      const dialog = page.locator("dialog[open]");
+      await dialog.waitFor();
+      if (escape) await page.keyboard.press("Escape");
+      else await dialog.getByRole("button",{name:"취소",exact:true}).click();
+      await dialog.waitFor({state:"detached"});
+      assert.equal(await trigger.evaluate(el => document.activeElement === el), true);
+      assert.equal(await page.locator("#saved-presets option").count(),1);
+    }
+  },
+  async R04(page) {
+    await page.click("#sample");
+    await page.click("#preset-save");
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#recipe-export")]);
+    const buffer = await readFile(await file.path());
+    const steps = () => page.innerText("#stage-list");
+    const initial = await steps();
+    const prompts = [];
+    let accept = false;
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => { prompts.push(d.message()); return accept ? d.accept() : d.dismiss(); });
+    const chooseFile = async () => {
+      await page.setInputFiles("#recipe-file", {name:"filters.json", mimeType:"application/json", buffer});
+      await page.waitForFunction(() => !document.querySelector("#recipe-file").value);
+    };
+    for (const load of [() => page.click("#preset-load"), chooseFile]) {
+      await page.selectOption("#add-kind", "threshold");
+      await page.click("#add");
+      const edited = await steps();
+      assert.notEqual(edited, initial);
+      accept = false;
+      await load();
+      assert.equal(await steps(), edited);
+      accept = true;
+      await load();
+      assert.equal(await steps(), initial);
+      await load();
+    }
+    assert.equal(prompts.length, 4);
+  },
   async K06(page) {
     await page.selectOption("#mode","lab");
     await page.click("#add");

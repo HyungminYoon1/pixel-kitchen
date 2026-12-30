@@ -37,6 +37,15 @@ let source,challenge=null,stages=[kernelStage()],active=0,outputs=null,processed
 let runningIterator=null;
 let selected={x:96,y:64},runVersion=0,importVersion=0,busy=false,decoding=false,draft=false,unlocked=0,attempts=0,previousMae=null;
 const status=message=>{$("#status").textContent=message;};
+function withPresetLock(action) {
+  if (!globalThis.navigator?.locks?.request) return action();
+  return navigator.locks.request(PRESET_KEY, async () => {
+    const result = action();
+    // Let the browser publish this task's preset writes before the next tab reads.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return result;
+  }).catch(() => { $("#preset-status").textContent="프리셋을 갱신하지 못했습니다. 다시 시도하세요."; });
+}
 function stageName(stage){
   if(stage.kind==="sobel")return `Sobel ${stage.direction==="magnitude"?"크기":stage.direction.toUpperCase()}`;
   if(stage.kind!=="kernel")return `문턱값 ${stage.cutoff}`;
@@ -143,6 +152,7 @@ function readEditor() {
 function commitEditor(){if(draft){stages[active]=readEditor();draft=false;renderStages();renderEditor();}}
 function choose(id) {
   if(!Object.hasOwn(recipes,id)||stages[active].kind!=="kernel"||challenge?.level===0)throw new RangeError("현재 단계에서 선택할 수 없는 커널입니다.");
+  if(draft&&!confirm("내장 필터를 선택하면 입력 중인 수치가 사라집니다. 이 필터로 바꿀까요?"))return summary();
   stages[active]=kernelStage(id);draft=false;invalidate();renderStages();renderEditor();return summary();
 }
 $("#editor").addEventListener("input", event=>{
@@ -376,17 +386,27 @@ $("#recipe-file").addEventListener("change",async event=>{
   }catch(error){if(version===runVersion&&readVersion===recipeReadVersion)status(error.message);}
   finally{if(readVersion===recipeReadVersion)event.target.value="";}
 });
-$("#preset-save").addEventListener("click",()=>{try{
-  const {state,slot}=saved.saveWithSlot(currentRecipe());
-  refreshPresets(state,String(slot));
-  status(`프리셋 ${slot} 저장`);
-}catch(error){if($("#recipe-error").hidden)$("#preset-status").textContent=error.message;}});
+$("#preset-save").addEventListener("click",()=>{
+  let recipe;
+  try {recipe=currentRecipe();}
+  catch(error){if($("#recipe-error").hidden)$("#preset-status").textContent=error.message;return;}
+  withPresetLock(()=>{
+    try{
+      const {state,slot}=saved.saveWithSlot(recipe);
+      refreshPresets(state,String(slot));
+      status(`프리셋 ${slot} 저장`);
+    }catch(error){
+      refreshPresets();
+      $("#preset-status").textContent=error.message;
+    }
+  });
+});
 $("#preset-load").addEventListener("click",()=>{try{const state=saved.read(),entry=state.presets.find(entry=>entry.slot===Number($("#saved-presets").value));if(!entry)throw new RangeError("프리셋을 선택하세요.");loadRecipe(entry.recipe);refreshPresets(state);}catch(error){$("#preset-status").textContent=error.message;}});
 $("#preset-delete").addEventListener("click", event =>{
   event.currentTarget.focus({preventScroll:true});
   const list=$("#saved-presets"),slot=Number(list.value),shown=presetState;
   if(!list.selectedOptions.length)return;
-  confirmRemoval(`${list.selectedOptions[0].textContent} 설정을 지울까요?`,()=>{
+  confirmRemoval(`${list.selectedOptions[0].textContent} 설정을 지울까요?`,()=>withPresetLock(()=>{
     try{
       refreshPresets(saved.remove(slot,shown));
       status(`프리셋 ${slot} 삭제`);
@@ -394,20 +414,21 @@ $("#preset-delete").addEventListener("click", event =>{
       refreshPresets();
       status(error.message);
     }
-  },"선택 삭제");
+  }),"선택 삭제");
 });
 $("#preset-erase").addEventListener("click", event =>{
   event.currentTarget.focus({preventScroll:true});
   const snapshot=JSON.stringify(presetState);
   const description=presetError?"읽을 수 없는 프리셋":`저장 프리셋 ${presetState.presets.length}개`;
-  confirmRemoval(description+"를 모두 지울까요?",()=>{
+  const wasCorrupt=presetError;
+  confirmRemoval(description+"를 모두 지울까요?",()=>withPresetLock(()=>{
     try {
-      if(!presetError && JSON.stringify(saved.read())!==snapshot){
+      if(wasCorrupt!==presetError||(!wasCorrupt && JSON.stringify(saved.read())!==snapshot)){
         refreshPresets();status("저장 목록이 변경되어 삭제하지 않았습니다.");return;
       }
       refreshPresets(saved.erase());status("저장 프리셋 전체 삭제");
     } catch(error){$("#preset-status").textContent=error.message;}
-  });
+  }));
 });
 window.addEventListener("storage",event=>{if(event.key===PRESET_KEY||event.key===null)refreshPresets();});
 refreshPresets();startChallenge();

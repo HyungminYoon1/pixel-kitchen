@@ -3,9 +3,43 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 export const checks = {
+  async U07(page) {
+    await page.click("#sample");
+    const center = page.locator("#kernel input").nth(4);
+    const identity = page.getByRole("button", {name:"항등",exact:true});
+    await center.fill("7.4");
+    await page.fill("#bias","23");
+    page.once("dialog", d => d.dismiss());
+    await identity.click();
+    assert.equal(await center.inputValue(),"7.4");
+    assert.equal(await page.inputValue("#bias"),"23");
+    page.once("dialog", d => d.accept());
+    await identity.click();
+    assert.equal(await center.inputValue(),"1");
+    assert.equal(await page.inputValue("#bias"),"0");
+  },
+  async U05(page) {
+    const other = await page.context().newPage();
+    try {
+      await other.goto(page.url());
+      const tabs = [page, other];
+      for (const tab of tabs) await tab.click("#sample");
+      await other.selectOption("#add-kind", "threshold");
+      await other.click("#add");
+      for (const tab of tabs) await tab.focus("#preset-save");
+      await Promise.all(tabs.map(tab => tab.keyboard.press("Enter")));
+      await page.locator("#saved-presets option").nth(1).waitFor({state:"attached",timeout:3500});
+      await page.reload();
+      await page.click("#sample");
+      const labels = await page.locator("#saved-presets option").allTextContents();
+      assert.equal(labels.length, 2);
+      assert.equal(labels.filter(text => text.includes("문턱값")).length, 1);
+    } finally { await other.close(); }
+  },
   async R09(page) {
     await page.click("#sample");
     await page.click("#preset-save");
+    await page.locator("#preset-delete:enabled").waitFor();
     const trigger = page.locator("#preset-delete");
     for (const escape of [true,false]) {
       // Touch activation on WebKit can leave focus on the previous control.
